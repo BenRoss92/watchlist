@@ -40,3 +40,33 @@ Cache at most 6 months; show logo and notice; non-commercial; no AI features usi
 
 ## D10 (19 Nov 2026) Interview practice first, project scope flexes
 11 practice hours a week (LeetCode 5, system design 4, mocks and review 2) are never cut; project scope is cut instead, dates never move. AWS and Terraform scenario is off (gate Thu 14 Jan).
+
+## D11 (16 Dec 2026) Local Postgres compose file is docker-compose.yml at the repo root
+Why: the most familiar name in tutorials, codebases and interviews; at the root, Compose uses the root .env and the project name "watchlist".
+Rejected: compose.yaml (Docker's current preferred name; both work); putting the file in apps/.
+Risk: none; it is an older but supported name.
+
+## D12 (16 Dec 2026) Publish local Postgres on 127.0.0.1:5432 only
+Why: other devices on the same Wi-Fi cannot reach a database protected only by a dev password.
+Rejected: publishing on all network interfaces (Docker's default).
+Risk: nothing outside the Mac can connect (intended). Port 5432 would clash with a Postgres installed directly on the Mac.
+
+## D13 (16 Dec 2026) Use the postgres:17 image to match Supabase's Postgres major version
+Why: local and production behave alike; patch fixes arrive automatically without a surprise jump to a new major version.
+Rejected: pinned 17.x (bump by hand for security fixes); 17-alpine (sorts text slightly differently from Supabase); latest or 19 (latest will move to a new major that cannot open the existing volume; both are newer than Supabase).
+Risk: Supabase's docs said managed projects run 17, but that page may be out of date. Action: once the Supabase project exists, run `show server_version;` there and match the major version here. A change means recreating the local volume (docker compose down -v).
+
+## D14 (16 Dec 2026) Require the Postgres password; default the user and database name
+Why: the password has no safe default, so `:?` stops with a clear message. The user (postgres) and database (watchlist_postgres) have harmless defaults (`:-`), which keeps the healthcheck working if .env leaves them out.
+Rejected: making all three required; no checks at all (blank values passed through silently).
+Risk: the image reads these values only when it first sets up an empty volume; changing them later needs down -v, which deletes local data.
+
+## D15 (16 Dec 2026) Store local database data in a named volume, not a bind mount
+Why: Docker manages it, it is fast on a Mac, there are no file-permission problems, and data files cannot be committed by accident.
+Rejected: a bind mount to a repo folder.
+Risk: the data is not visible in Finder; docker compose down -v deletes it.
+
+## D16 (16 Dec 2026) Postgres healthcheck uses pg_isready through CMD-SHELL with the container's own variables ($$)
+Why: the check uses exactly the values the container received, defaults included. Timings: interval 10s, timeout 5s, retries 5, start_period 30s (time for the database's first start-up).
+Rejected: CMD with a single string (would always fail); filling the values in from .env with $ (could differ from what the container got).
+Risk: none known. Needed later so the API can wait for the database to be healthy.
