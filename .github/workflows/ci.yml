@@ -12,9 +12,17 @@ permissions:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    # Job-level env: set for every step below.
     env:
-      # Fake, harmless value: the API refuses to start without DATABASE_URL, but
-      # the pg pool is lazy, so the tests never open a connection with it.
+      # Fake, harmless value; there is no Postgres in CI.
+      # Why it is needed: AppModule calls getOrThrow('DATABASE_URL') at startup,
+      # and the e2e tests start the whole AppModule, so without it they fail
+      # with `Configuration key "DATABASE_URL" does not exist`.
+      # Why it is safe: the pg pool is lazy (it connects only at the first
+      # query), and no test runs a query: unit tests never load AppModule, and
+      # the e2e tests call GET / and GET /health, which don't touch the database.
+      # When a test needs a real database (the Step 4 integration test), add a
+      # Postgres service container to this job and point DATABASE_URL at it.
       DATABASE_URL: postgres://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7
