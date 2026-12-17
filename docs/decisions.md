@@ -70,3 +70,28 @@ Risk: the data is not visible in Finder; docker compose down -v deletes it.
 Why: the check uses exactly the values the container received, defaults included. Timings: interval 10s, timeout 5s, retries 5, start_period 30s (time for the database's first start-up).
 Rejected: CMD with a single string (would always fail); filling the values in from .env with $ (could differ from what the container got).
 Risk: none known. Needed later so the API can wait for the database to be healthy.
+
+## D17 (17 Dec 2026) Use the pg (node-postgres) driver under Drizzle
+Why: mature, an explicit connection pool, and the driver in Drizzle's main Postgres examples.
+Rejected: postgres.js.
+Risk: none known for Supabase's direct and session connections; check the settings when the Supabase pooler is configured.
+
+## D18 (17 Dec 2026) Wire Drizzle into Nest with the first-party @nestjs/drizzle
+Why: less custom code; it creates the pool from DATABASE_URL and closes it when the app shuts down.
+Rejected: a hand-written database provider module.
+Risk: the package is version 0.0.2, so its API may change.
+
+## D19 (17 Dec 2026) Load API configuration with @nestjs/config from apps/api/.env
+Why: first-party, gives getOrThrow, and later steps need it for TMDB and Supabase settings. One .env per app matches Render's per-service environment variables.
+Rejected: Node's --env-file flag; sharing the root .env with Compose.
+Risk: the local Postgres password is duplicated in the root .env and apps/api/.env; keep them in step.
+
+## D20 (17 Dec 2026) DATABASE_URL is required at startup; CI gets a fake value
+Why: fail fast with a clear message. The pg pool is lazy, so CI never connects with the fake value.
+Rejected: failing only at the first query.
+Risk: none; the fake value is not a secret.
+
+## D21 (17 Dec 2026) Prove the DB connection with `npm run db:check`, not a query at startup
+Why: a startup query would break CI's e2e tests, which have no Postgres. The /health database check is the next task.
+Rejected: a startup query; a temporary endpoint.
+Risk: none.
