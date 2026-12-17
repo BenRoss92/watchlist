@@ -95,3 +95,8 @@ Risk: none; the fake value is not a secret.
 Why: a startup query would break CI's e2e tests, which have no Postgres. The /health database check is the next task.
 Rejected: a startup query; a temporary endpoint.
 Risk: none.
+
+## D22 (17 Dec 2026) Separate liveness (/health) from readiness (/health/ready)
+Why: a database outage should not make the platform restart a healthy API. /health stays a process-only check; /health/ready runs `select 1` and returns 503 when the database is unreachable.
+Rejected: one /health that checks the database (the original plan); one endpoint that always returns 200 with a status field.
+Risk: which path Render should use for its health check still needs Render's docs; check at the start of the task.
