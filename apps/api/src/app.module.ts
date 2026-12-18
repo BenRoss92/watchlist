@@ -35,7 +35,7 @@ import { HealthModule } from './health/health.module';
     // - The pool is lazy: creating it opens no connection. The first query
     //   borrows one (opening it if needed) and returns it to the pool after.
     //   That is why the e2e tests pass in CI with a fake DATABASE_URL: they
-    //   never run a query.
+    //   never run a query on the real pool (GET /health/ready gets a fake db).
     // - Pool settings are pg's defaults for now: up to 10 connections, idle
     //   ones closed after 10s, and no acquisition timeout (a query waits
     //   forever for a free connection). The timeout is a planned follow-up.
