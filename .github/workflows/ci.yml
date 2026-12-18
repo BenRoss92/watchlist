@@ -19,8 +19,8 @@ jobs:
       # and the e2e tests start the whole AppModule, so without it they fail
       # with `Configuration key "DATABASE_URL" does not exist`.
       # Why it is safe: the pg pool is lazy (it connects only at the first
-      # query), and no test runs a query: unit tests never load AppModule, and
-      # the e2e tests call GET / and GET /health, which don't touch the database.
+      # query), and no test queries it: unit tests never load AppModule, and the
+      # e2e tests that check the database (GET /health/ready) use a fake db.
       # When a test needs a real database (the Step 4 integration test), add a
       # Postgres service container to this job and point DATABASE_URL at it.
       DATABASE_URL: postgres://ci:ci@localhost:5432/ci
