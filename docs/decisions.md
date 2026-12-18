@@ -100,3 +100,18 @@ Risk: none.
 Why: a database outage should not make the platform restart a healthy API. /health stays a process-only check; /health/ready runs `select 1` and returns 503 when the database is unreachable.
 Rejected: one /health that checks the database (the original plan); one endpoint that always returns 200 with a status field.
 Risk: which path Render should use for its health check still needs Render's docs; check at the start of the task.
+
+## D23 (18 Dec 2026) Hand-written readiness check
+Why: it is one small check, needs no new dependency, and is easy to explain.
+Rejected: @nestjs/terminus.
+Risk: any further checks must be written by hand; reconsider if there are several.
+
+## D24 (18 Dec 2026) No timeout on /health/ready for now
+Why: timeouts on the pool and in Postgres fix the cause, and are already planned.
+Rejected: a 2-second Promise.race, which stops the waiting but leaves the query running and holding its connection.
+Risk: if the database hangs, the request hangs instead of returning 503.
+
+## D25 (18 Dec 2026) Use /health as Render's health-check path
+Why: Render restarts an instance after 60 seconds of failed checks, so /health/ready would restart a healthy API during a database outage (https://render.com/docs/health-checks). This settles the open question in D22.
+Rejected: /health/ready, even though Render's docs recommend a simple database query.
+Risk: a deploy with a wrong DATABASE_URL could go live, so check /health/ready after each deploy.
