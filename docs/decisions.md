@@ -115,3 +115,43 @@ Risk: if the database hangs, the request hangs instead of returning 503.
 Why: Render restarts an instance after 60 seconds of failed checks, so /health/ready would restart a healthy API during a database outage (https://render.com/docs/health-checks). This settles the open question in D22.
 Rejected: /health/ready, even though Render's docs recommend a simple database query.
 Risk: a deploy with a wrong DATABASE_URL could go live, so check /health/ready after each deploy.
+
+## D26 (21 Dec 2026) Don't connect the Supabase GitHub integration
+Why: it applies Supabase CLI migrations from a `supabase/` folder on every push, and exists mainly for preview branches. We use Drizzle migrations, and D8 rules out preview environments.
+Rejected: connecting the `watchlist` repo when creating the project.
+Risk: none now. Database changes reach Supabase only when we apply Drizzle migrations ourselves (to be planned in Step 2).
+
+## D27 (21 Dec 2026) Supabase Data API off; automatic grants off; RLS on for new tables
+Why: NestJS is the only client of the database (D1), so the Data API would be an unused second route into the tables, reachable with the public anon key. RLS is a second layer of protection and doesn't affect our API, because the `postgres` role bypasses it.
+Rejected: Supabase's defaults (Data API on, with automatic grants).
+Risk: if a future feature uses the Supabase client in the browser (for example Realtime), we'd have to turn the Data API back on and write RLS policies.
+
+## D28 (21 Dec 2026) Connect through Supabase's shared session pooler (port 5432)
+Why: the API is long-lived, which suits a direct-style connection, but the direct connection is IPv6-only on the free plan (IPv4 is a paid add-on), and we can't rely on IPv6 from Render or from home. Session mode keeps per-connection settings such as `SET statement_timeout` (https://supabase.com/docs/guides/database/connecting-to-postgres).
+Rejected: direct connection (IPv6-only on Free); transaction pooler (built for serverless, and loses per-connection settings).
+Risk: a small extra hop of latency on each query. Render's IPv6 support is still to be confirmed in the deploy task.
+
+## D29 (21 Dec 2026) Supabase region: West EU (Ireland), eu-west-1
+Why: London wasn't offered at project creation; Supabase set Europe to Ireland, the nearest region to London.
+Rejected: none available.
+Risk: slightly more latency than London would have. Render's API should be in a region close to Ireland (check in the deploy task). The region can't be changed without recreating the project.
+
+## D30 (21 Dec 2026) Enforce SSL on incoming connections in Supabase
+Why: `pg` doesn't use SSL at all when the URL has no `sslmode`, so a URL pasted without it would quietly connect unencrypted. Enforcement makes that mistake fail loudly (503 from /health/ready) instead. Tested: a connection without `sslmode` through the pooler was refused (`ESSLREQUIRED`).
+Rejected: leaving it off (Supabase's default).
+Risk: any tool that can't use SSL can't connect.
+
+## D31 (21 Dec 2026) SSL via the connection string: `sslmode=verify-full` with Supabase's CA certificate committed
+Why: in the installed `pg` (8.23.1), `require`, `prefer` and `verify-ca` all act as `verify-full`. Without Supabase's CA certificate, the connection fails with `SELF_SIGNED_CERT_IN_CHAIN`. Adding `sslrootcert=certs/supabase-ca.crt` encrypts the connection and checks the server's identity, with no code change. The local Docker URL has no `sslmode`, so it still connects without SSL. The certificate is public (Supabase Root 2021 CA, from the dashboard).
+Rejected: `sslmode=no-verify` (encrypted but doesn't check the server, so a fake server could stand in for Supabase); setting `ssl` in `app.module.ts` from an environment variable (edits `src` and adds code).
+Risk: the `sslrootcert` path is relative to the folder the API runs in (`apps/api`), so check it on Render. The certificate expires in April 2031, or earlier if Supabase rotates it. `pg` 9 will change how `sslmode` behaves, so recheck when upgrading.
+
+## D32 (21 Dec 2026) D13 confirmed: Supabase runs Postgres 17
+Why: `show server_version` on the Supabase project returned 17.12, so `postgres:17` in `docker-compose.yml` matches and no change is needed. This closes the action in D13.
+Rejected: n/a.
+Risk: Supabase may upgrade the major version later. Recheck if Supabase announces one.
+
+## D33 (21 Dec 2026) D17 checked: no `pg` setting changes for the session pooler
+Why: session mode gives each client connection one server connection for its whole life, so `pg` behaves as it would on a direct connection. Prepared statements and `SET` only cause problems in transaction mode. The server allows 60 connections and our pool uses at most 10. This closes the risk noted in D17.
+Rejected: switching to the transaction pooler and adjusting the settings for it.
+Risk: if we ever switch to the transaction pooler, recheck prepared statements and `SET`.
