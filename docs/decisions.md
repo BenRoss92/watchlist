@@ -181,3 +181,9 @@ Risk: deleting `.nvmrc` would silently move production to Render's default Node 
 Why: `/health` and `/health/ready` both return 200 on Render. The relative `sslrootcert=certs/supabase-ca.crt` path works (otherwise `verify-full` would fail and `/health/ready` would return 503). Both Supabase eu-west-1 poolers have only IPv4 addresses in DNS (no AAAA records), so Render reaches Supabase over IPv4. This closes the Render parts of the risks in D28, D29 and D31. `/health` is Render's health-check path as set in D25.
 Rejected: testing Render's outbound IPv6 with the direct connection (not needed while we use the pooler).
 Risk: Render's outbound IPv6 support is still unknown; it matters only if we switch to the direct connection.
+
+## D39 (29 Dec 2026) Protect `main` with a ruleset; rebase or squash merge only; delete branches automatically
+Ruleset `protect-main` on the default branch: no bypass list; deletions and force pushes blocked; linear history required; a pull request required (0 approvals, because GitHub doesn't let me approve my own PR); the `ci` check must pass. Merge commits are turned off. Head branches are deleted automatically after merging.
+Why: GitHub enforces that every change reaches `main` through a PR with green CI, which I can show an interviewer, rather than relying on habit. Rebase merge keeps my small commits on `main`; squash merge is allowed for PRs whose commits I'd rather combine into one. Both give a linear history.
+Rejected: merge commits (a noisier, branching history); rebase only (no way to tidy a messy PR into one commit); no protection.
+Risk: I can't push a hotfix straight to `main`; even an urgent fix needs a PR and about a minute for CI. Mixing rebase and squash means some PRs show as several commits on `main` and others as one commit ending in "(#N)". "Require branches to be up to date" is off, so CI doesn't re-run on the rebased result before it lands on `main`.
