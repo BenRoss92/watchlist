@@ -155,3 +155,29 @@ Risk: Supabase may upgrade the major version later. Recheck if Supabase announce
 Why: session mode gives each client connection one server connection for its whole life, so `pg` behaves as it would on a direct connection. Prepared statements and `SET` only cause problems in transaction mode. The server allows 60 connections and our pool uses at most 10. This closes the risk noted in D17.
 Rejected: switching to the transaction pooler and adjusting the settings for it.
 Risk: if we ever switch to the transaction pooler, recheck prepared statements and `SET`.
+
+## D34 (29 Dec 2026) Deploy the API to Render as a native Node service; Docker later in Step 1
+Why: the quickest way to a first working deploy, with fewer moving parts while the real unknowns (the `sslrootcert` path and IPv4 to Supabase) were tested. Docker comes in Step 1's Dockerfile task, after CI, so local, CI and production run the same image.
+Rejected: Docker for the first deploy.
+Risk: the build environment is Render's, not ours (system packages, exact Node patch). Fixed by the Dockerfile task.
+
+## D35 (29 Dec 2026) Render region: Frankfurt
+Why: the nearest Render region to Supabase in Ireland (D29); measured about 25 ms per database round trip (`/health/ready` minus `/health`). Also near UK users.
+Rejected: Oregon, Ohio, Virginia, Singapore (Render has no London or Ireland region).
+Risk: the region can't be changed without creating a new service.
+
+## D36 (29 Dec 2026) Render commands run from the repo root with `-w apps/api`
+Build: `npm ci --include=dev -w apps/api && npm run build -w apps/api`. Start: `npm run start:prod -w apps/api`. Root directory blank. Build filters: `apps/api/**`, `package.json`, `package-lock.json`, `.nvmrc`.
+Why: the only lockfile is at the root. `-w apps/api` installs only the API (240 MB instead of 680 MB with `apps/web`). `--include=dev` because `nest build` needs `@nestjs/cli` and `typescript`, whatever `NODE_ENV` is. The start script runs in `apps/api`, so `dist/main` and the relative `sslrootcert` path resolve. The filters skip web-only changes but still catch lockfile-only updates such as `npm audit fix`.
+Rejected: root directory `apps/api` (Option B); installing all workspaces.
+Risk: a web-only change to the root `package.json` or lockfile still redeploys the API (harmless, zero-downtime).
+
+## D37 (29 Dec 2026) Render takes the Node version from `.nvmrc`
+Why: one place for the version, shared with local (nvm) and CI (`setup-node`). Confirmed in the build log: "Using Node.js version 24.24.0 via .nvmrc". Without it, a new Render service gets Node 26.
+Rejected: a `NODE_VERSION` environment variable in Render (a second place to keep in step).
+Risk: deleting `.nvmrc` would silently move production to Render's default Node version. Render picks the newest 24.x, so production can be a patch ahead of local.
+
+## D38 (29 Dec 2026) First deploy confirms D25, D28 and D31 on Render
+Why: `/health` and `/health/ready` both return 200 on Render. The relative `sslrootcert=certs/supabase-ca.crt` path works (otherwise `verify-full` would fail and `/health/ready` would return 503). Both Supabase eu-west-1 poolers have only IPv4 addresses in DNS (no AAAA records), so Render reaches Supabase over IPv4. This closes the Render parts of the risks in D28, D29 and D31. `/health` is Render's health-check path as set in D25.
+Rejected: testing Render's outbound IPv6 with the direct connection (not needed while we use the pooler).
+Risk: Render's outbound IPv6 support is still unknown; it matters only if we switch to the direct connection.
