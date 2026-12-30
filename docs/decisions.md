@@ -187,3 +187,26 @@ Ruleset `protect-main` on the default branch: no bypass list; deletions and forc
 Why: GitHub enforces that every change reaches `main` through a PR with green CI, which I can show an interviewer, rather than relying on habit. Rebase merge keeps my small commits on `main`; squash merge is allowed for PRs whose commits I'd rather combine into one. Both give a linear history.
 Rejected: merge commits (a noisier, branching history); rebase only (no way to tidy a messy PR into one commit); no protection.
 Risk: I can't push a hotfix straight to `main`; even an urgent fix needs a PR and about a minute for CI. Mixing rebase and squash means some PRs show as several commits on `main` and others as one commit ending in "(#N)". "Require branches to be up to date" is off, so CI doesn't re-run on the rebased result before it lands on `main`.
+
+## D40 (30 Dec 2026) Vercel Hobby (free) plan for the web app
+Why: Hobby includes Git deploys from `main` and a preview deployment per pull request, which is everything this project needs. It is for personal, non-commercial use, which fits a portfolio project and TMDB's non-commercial rule (D9).
+Rejected: Pro (paid; nothing we need is Pro-only).
+Risk: the app must stay non-commercial, and Hobby has usage limits.
+
+## D41 (30 Dec 2026) Allow Vercel preview deployments (amends D8)
+Every pull request gets a Vercel preview deployment with its own URL. This replaces "no Vercel preview deployments" in D8; the rest of D8 (no staging environment) stands.
+Why: previews are free on Hobby, and the web app has no database or secrets yet, so a preview can't touch production data. A change can be checked on a real URL before it is merged.
+Rejected: keeping D8 as it was and turning previews off.
+Risk: once the /api rewrite exists (task 1.7), previews would call the production API and database. Decide then whether previews get the production API URL.
+
+## D42 (30 Dec 2026) Vercel build settings for npm workspaces
+Root directory `apps/web`, with "Include files outside the root directory" on. Install command `npm ci --workspace=web`. Default build command (`next build`) and output directory. Node.js 24.x set in the dashboard. No `vercel.json` and no environment variables.
+Why: Vercel runs the commands inside `apps/web`; npm walks up to the root workspace and the only lockfile and installs only the web app (tested on a clean clone: 478 MB, no API packages, and `next build` passes). `npm ci` installs exact lockfile versions, as CI and Render do (D36). Vercel's docs list only the dashboard setting and `engines.node` for the Node version, not `.nvmrc`.
+Rejected: Vercel's default `npm install` (can quietly update the lockfile); `engines.node` in `apps/web/package.json` (a code change); a blank root directory.
+Risk: the Node version lives in two places, `.nvmrc` and the Vercel dashboard; keep them in step when upgrading Node.
+
+## D43 (30 Dec 2026) Keep Vercel Authentication on preview deployments
+Only signed-in members of the Vercel project can open a preview; without a login, a request gets a 302 redirect to Vercel's sign-in page. Production stays public.
+Why: it is Vercel's default, costs nothing, and keeps unfinished work private.
+Rejected: public previews.
+Risk: an interviewer can't open a preview link, so share production instead. Automated tests against a preview would need a bypass token later.
