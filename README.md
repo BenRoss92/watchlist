@@ -92,3 +92,45 @@ live. `/health/ready` returning 503 means the database can't be reached; the
 
 Free plan: the service stops after 15 minutes without requests, and the next
 request takes about a minute while it starts again.
+
+## Deploying to Vercel
+
+The web app (`apps/web`) runs on Vercel's free Hobby plan. Vercel deploys
+production on every push to `main`, and builds a preview deployment (its own
+temporary URL) for every pull request. The Vercel bot posts the preview URL on
+the PR.
+
+Project settings (Vercel dashboard > Project > Settings > Build and Deployment):
+
+| Setting | Value |
+|---|---|
+| Repo and production branch | `BenRoss92/watchlist`, `main` |
+| Framework preset | Next.js |
+| Root directory | `apps/web` |
+| Include files outside the root directory | On (the default), so npm can read the root `package-lock.json` |
+| Install command | `npm ci --workspace=web` (override) |
+| Build command | default (`npm run build`, which runs `next build`) |
+| Output directory | default |
+| Node.js version | 24.x, to match `.nvmrc` |
+| Environment variables | none yet |
+
+Why these settings:
+
+- Vercel runs the install and build commands inside the root directory
+  (`apps/web`). npm walks up to the repo root, finds the workspace and the only
+  lockfile, and `--workspace=web` installs only the web app, not `apps/api`.
+- `npm ci` installs exactly what the lockfile says and fails if it is out of
+  date, the same as CI and Render.
+- Vercel takes the Node version from the dashboard (or `engines.node` in
+  `apps/web/package.json`); its docs don't mention `.nvmrc`. Keep the dashboard
+  value in step with `.nvmrc` when upgrading Node.
+
+After every deploy:
+
+```sh
+curl -I https://<project>.vercel.app/   # expect HTTP 200
+```
+
+Previews: Vercel protects preview URLs by default (Vercel Authentication), so
+opening one needs a signed-in Vercel account; `curl` gets 401 without one.
+Production stays public.
