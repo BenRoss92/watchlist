@@ -134,5 +134,6 @@ curl -I https://watchlist-five-kappa.vercel.app/   # expect HTTP 200
 ```
 
 Previews: Vercel protects preview URLs by default (Vercel Authentication), so
-opening one needs a signed-in Vercel account; `curl` gets 401 without one.
+opening one needs a signed-in Vercel account. Without one, `curl` gets a 302
+redirect to Vercel's sign-in page.
 Production stays public.
