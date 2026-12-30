@@ -117,10 +117,12 @@ Project settings (Vercel dashboard > Project > Settings > Build and Deployment):
 Why these settings:
 
 - Vercel runs the install and build commands inside the root directory
-  (`apps/web`). npm walks up to the repo root, finds the workspace and the only
-  lockfile, and `--workspace=web` installs only the web app, not `apps/api`.
-- `npm ci` installs exactly what the lockfile says and fails if it is out of
-  date, the same as CI and Render.
+  (`apps/web`). npm walks up to the repo root, finds the workspaces and the only
+  lockfile, and installs only the web app, not `apps/api`. It does this even
+  without `--workspace=web`; the flag just makes that explicit.
+- `npm ci` installs exactly what the lockfile says and fails if the lockfile
+  doesn't match `package.json`, the same as CI and Render. Vercel's default,
+  `npm install`, could quietly update the lockfile instead.
 - Vercel takes the Node version from the dashboard (or `engines.node` in
   `apps/web/package.json`); its docs don't mention `.nvmrc`. Keep the dashboard
   value in step with `.nvmrc` when upgrading Node.
@@ -128,7 +130,7 @@ Why these settings:
 After every deploy:
 
 ```sh
-curl -I https://<project>.vercel.app/   # expect HTTP 200
+curl -I https://watchlist-five-kappa.vercel.app/   # expect HTTP 200
 ```
 
 Previews: Vercel protects preview URLs by default (Vercel Authentication), so
